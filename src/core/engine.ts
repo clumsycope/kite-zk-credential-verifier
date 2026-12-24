@@ -22,8 +22,7 @@ export class ZkCredentialVerifier {
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
-    const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+    const digest = this.computeDigest(payload);
 
     const record: ExecutionRecord = {
       id,
@@ -47,5 +46,28 @@ export class ZkCredentialVerifier {
       if (rec.status === "VERIFIED") verified++;
     }
     return { totalRecords: this.records.size, verifiedCount: verified };
+  }
+
+  private computeDigest(payload: Record<string, unknown>): string {
+    return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  }
+
+  /**
+   * Edge-case self test: an empty payload must still produce a stable, non-empty
+   * SHA-256 digest and be persisted as a PENDING record.
+   */
+  public static __selfTest(): void {
+    const verifier = new ZkCredentialVerifier(
+      { agentId: "self-test", accountAddress: "0x0" } as AgentConfig,
+      "0x" + "0".repeat(64)
+    );
+    const empty = verifier.processOperation({});
+    const expected = crypto.createHash("sha256").update("{}").digest("hex");
+    if (empty.payloadDigest !== expected || empty.status !== "PENDING") {
+      throw new Error("ZkCredentialVerifier self-test failed for empty payload");
+    }
+    if (verifier.getRecord(empty.id)?.payloadDigest !== expected) {
+      throw new Error("ZkCredentialVerifier self-test failed to retrieve persisted record");
+    }
   }
 }
