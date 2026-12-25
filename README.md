@@ -60,6 +60,11 @@ npm install
 import { ZkCredentialVerifier, X402PaymentHandler } from "@clumsycope/kite-zk-credential-verifier";
 
 // 1. Configure the Agent
+//    agentId             - stable identifier used to derive the agent's credential namespace
+//    accountAddress      - Kite Chain address that will settle x402 receipts
+//    rpcEndpoint         - Kite Chain JSON-RPC endpoint (testnet: https://rpc-testnet.gokite.ai)
+//    settlementThreshold - minimum receipt value (in wei, as bigint) required before execution
+//    timeoutMs           - per-request timeout for RPC and receipt verification calls
 const config = {
   agentId: "agent-alpha-01",
   accountAddress: "0xYourKiteAddress...",
@@ -69,17 +74,51 @@ const config = {
 };
 
 // 2. Initialize the Engine
+//    Pass the agent's private key (never commit it) to sign and verify x402 receipts.
+//    initialize() performs one-time setup (RPC handshake, credential namespace derivation)
+//    and must complete before processOperation() is called.
 const engine = new ZkCredentialVerifier(config, process.env.AGENT_PRIVATE_KEY!);
-engine.initialize();
+await engine.initialize();
 
 // 3. Process an autonomous task
+//    `action` identifies the operation type; `parameters` are passed through to the
+//    verifier and included in the anchored payload digest.
 const result = engine.processOperation({
   action: "agent_inference",
   parameters: { model: "deepseek-r1", context_window: 8192 }
 });
 
+// `payloadDigest` is a tamper-evident digest of the executed operation and its inputs.
 console.log("Execution Digest:", result.payloadDigest);
 ```
+
+---
+
+## 📚 API Reference
+
+### `new ZkCredentialVerifier(config, privateKey)`
+
+Creates a verifier bound to a single agent identity. `config` accepts:
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `agentId` | `string` | Stable identifier for the agent; scopes its credential namespace. |
+| `accountAddress` | `string` | Kite Chain address used to settle x402 receipts. |
+| `rpcEndpoint` | `string` | Kite Chain JSON-RPC URL. |
+| `settlementThreshold` | `bigint` | Minimum receipt value (wei) required before execution. |
+| `timeoutMs` | `number` | Timeout applied to RPC and verification calls. |
+
+### `engine.initialize(): Promise<void>`
+
+Performs one-time setup: RPC handshake and credential namespace derivation. Must be awaited before calling `processOperation()`.
+
+### `engine.processOperation(op): OperationResult`
+
+Executes a verified operation. `op.action` is the operation name and `op.parameters` are the operation inputs. Returns an `OperationResult` whose `payloadDigest` is a tamper-evident digest of the operation and its inputs.
+
+### `X402PaymentHandler`
+
+Helpers for producing and validating x402 payment challenges and signed receipts. When a request arrives without payment, the gateway responds with `HTTP 402` and a `WWW-Authenticate: x402 ...` challenge. The client signs a receipt on Kite Chain and retries with the `X-Payment-Receipt: <signature>` header, which the handler verifies before execution proceeds.
 
 ---
 
