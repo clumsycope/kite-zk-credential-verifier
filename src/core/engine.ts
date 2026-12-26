@@ -43,9 +43,13 @@ export class ZkCredentialVerifier {
   public getStats(): { totalRecords: number; verifiedCount: number } {
     let verified = 0;
     for (const rec of this.records.values()) {
-      if (rec.status === "VERIFIED") verified++;
+      if (this.isVerified(rec)) verified++;
     }
     return { totalRecords: this.records.size, verifiedCount: verified };
+  }
+
+  private isVerified(record: ExecutionRecord): boolean {
+    return record.status === "VERIFIED";
   }
 
   private computeDigest(payload: Record<string, unknown>): string {
