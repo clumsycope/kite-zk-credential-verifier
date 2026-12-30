@@ -3,9 +3,22 @@ import { ZkCredentialVerifier } from "../src/core/engine";
 import { X402PaymentHandler } from "../src/x402/client";
 import { X402PaymentRequirement } from "../src/types";
 
+/**
+ * End-to-end smoke tests for the `kite-zk-credential-verifier` package.
+ *
+ * The suite exercises three flows against the mock/private-key setup:
+ *  1. Processing an unverified operation, which must be recorded as `PENDING`
+ *     with a generated `op_`-prefixed identifier.
+ *  2. Generating and verifying an x402 payment receipt for a settlement
+ *     requirement (payer must match the configured account address).
+ *  3. Re-processing an operation with a verified receipt, which must transition
+ *     the record to `VERIFIED` and be reflected in the engine statistics.
+ */
+
 function runTests() {
   console.log("Running test suite for kite-zk-credential-verifier...");
 
+  // Shared verifier configuration used across all test cases.
   const config = {
     agentId: "test-agent-001",
     accountAddress: "0x1111111111111111111111111111111111111111",
@@ -24,6 +37,7 @@ function runTests() {
 
   // Test 2: x402 receipt generation & verification
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
+  // Settlement requirement: 500000 token units to the payee, expiring in 60s.
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
     network: "kite-testnet",
@@ -43,6 +57,7 @@ function runTests() {
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
+  // Aggregate stats should account for both operations, only one verified.
   const stats = engine.getStats();
   assert.strictEqual(stats.totalRecords, 2);
   assert.strictEqual(stats.verifiedCount, 1);
