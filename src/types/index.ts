@@ -34,10 +34,14 @@ export interface AgentConfig {
 
 export type ExecutionStatus = "PENDING" | "VERIFIED" | "FAILED";
 
-const EXECUTION_STATUSES: readonly ExecutionStatus[] = ["PENDING", "VERIFIED", "FAILED"];
+const EXECUTION_STATUSES: ReadonlySet<ExecutionStatus> = new Set<ExecutionStatus>([
+  "PENDING",
+  "VERIFIED",
+  "FAILED",
+]);
 
 export function isExecutionStatus(value: unknown): value is ExecutionStatus {
-  return typeof value === "string" && (EXECUTION_STATUSES as readonly string[]).includes(value);
+  return typeof value === "string" && EXECUTION_STATUSES.has(value as ExecutionStatus);
 }
 
 export interface ExecutionRecord {
