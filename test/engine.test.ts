@@ -13,6 +13,11 @@ import { X402PaymentRequirement } from "../src/types";
  *     requirement (payer must match the configured account address).
  *  3. Re-processing an operation with a verified receipt, which must transition
  *     the record to `VERIFIED` and be reflected in the engine statistics.
+ *
+ * The shared verifier is initialized once with a deterministic agent id,
+ * account address, and settlement threshold so each flow observes the same
+ * configuration. Assertions are written against the public engine API only,
+ * making this file a minimal usage reference for consumers.
  */
 
 function runTests() {
@@ -31,6 +36,8 @@ function runTests() {
   engine.initialize();
 
   // Test 1: Operation processing
+  // Without a receipt the operation must be queued as PENDING and receive a
+  // generated `op_`-prefixed identifier.
   const op = engine.processOperation({ action: "test_inference", query: "kite-protocol" });
   assert.strictEqual(op.status, "PENDING");
   assert.ok(op.id.startsWith("op_"));
@@ -38,6 +45,7 @@ function runTests() {
   // Test 2: x402 receipt generation & verification
   const handler = new X402PaymentHandler("test-key", config.accountAddress);
   // Settlement requirement: 500000 token units to the payee, expiring in 60s.
+  // The nonce is fixed so receipt verification is deterministic across runs.
   const requirement: X402PaymentRequirement = {
     scheme: "x402",
     network: "kite-testnet",
@@ -54,6 +62,7 @@ function runTests() {
   assert.ok(handler.verifyReceipt(receipt, requirement));
 
   // Test 3: Verified operation processing
+  // Supplying a valid receipt should immediately mark the record as VERIFIED.
   const verifiedOp = engine.processOperation({ action: "paid_execution" }, receipt);
   assert.strictEqual(verifiedOp.status, "VERIFIED");
 
